@@ -144,3 +144,58 @@ describe('resolveDebts', () => {
     expect(debts).toHaveLength(0)
   })
 })
+
+describe('원 단위 정산 (나누어떨어지지 않는 금액)', () => {
+  const participants: Participant[] = [
+    { id: '1', name: '철수' },
+    { id: '2', name: '영희' },
+    { id: '3', name: '민수' },
+    { id: '4', name: '지수' },
+  ]
+
+  it('남는 금액은 결제자가 부담하고 송금 합계와 받을 금액이 일치해야 함', () => {
+    const three = participants.slice(0, 3)
+    const rounds: SettlementRound[] = [
+      { id: 'r1', title: '1차', amount: 100000, payerId: '1', excluded: [] },
+    ]
+
+    const balances = calculateBalances(three, rounds)
+    const debts = resolveDebts(balances)
+
+    expect(balances.find(b => b.name === '영희')!.totalOwed).toBe(33333)
+    expect(balances.find(b => b.name === '민수')!.totalOwed).toBe(33333)
+    expect(balances.find(b => b.name === '철수')!.totalOwed).toBe(33334)
+    expect(balances.find(b => b.name === '철수')!.netBalance).toBe(66666)
+    expect(debts.map(d => d.amount)).toEqual([33333, 33333])
+    expect(debts.reduce((sum, d) => sum + d.amount, 0)).toBe(66666)
+  })
+
+  it('결제자가 제외된 지출은 남는 금액을 참여자 앞 순서부터 1원씩 더해야 함', () => {
+    const rounds: SettlementRound[] = [
+      { id: 'r1', title: '2차', amount: 10000, payerId: '1', excluded: [{ participantId: '1', reason: '미참여' }] },
+    ]
+
+    const balances = calculateBalances(participants, rounds)
+    const debts = resolveDebts(balances)
+
+    expect(balances.map(b => b.totalOwed)).toEqual([0, 3334, 3333, 3333])
+    expect(debts.reduce((sum, d) => sum + d.amount, 0)).toBe(10000)
+  })
+
+  it('여러 지출이 섞여도 모든 금액이 정수이고 순잔액 합이 0이어야 함', () => {
+    const rounds: SettlementRound[] = [
+      { id: 'r1', title: '1차', amount: 100000, payerId: '1', excluded: [] },
+      { id: 'r2', title: '2차', amount: 55000, payerId: '2', excluded: [{ participantId: '4', reason: '미참여' }] },
+      { id: 'r3', title: '택시', amount: 12345, payerId: '3', excluded: [{ participantId: '3', reason: '미참여' }] },
+    ]
+
+    const balances = calculateBalances(participants, rounds)
+    const debts = resolveDebts(balances)
+
+    balances.forEach(b => expect(Number.isInteger(b.netBalance)).toBe(true))
+    debts.forEach(d => expect(Number.isInteger(d.amount)).toBe(true))
+    expect(balances.reduce((sum, b) => sum + b.netBalance, 0)).toBe(0)
+    const toReceive = balances.filter(b => b.netBalance > 0).reduce((sum, b) => sum + b.netBalance, 0)
+    expect(debts.reduce((sum, d) => sum + d.amount, 0)).toBe(toReceive)
+  })
+})

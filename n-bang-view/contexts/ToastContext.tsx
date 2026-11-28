@@ -72,8 +72,9 @@ interface ToastContainerProps {
 const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onRemove }) => {
   if (toasts.length === 0) return null;
 
+  // 좁은 화면에서는 위쪽 버튼을 가리지 않도록 가장 최근 알림 하나만 보여준다
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-3">
+    <div className="fixed top-6 left-4 right-4 lg:top-auto lg:left-auto lg:bottom-6 lg:right-6 z-50 flex flex-col items-center lg:items-stretch gap-3 max-lg:[&>*:not(:last-child)]:hidden">
       {toasts.map(toast => (
         <ToastItem key={toast.id} toast={toast} onRemove={onRemove} />
       ))}
@@ -105,7 +106,7 @@ const ToastItem: React.FC<ToastItemProps> = ({ toast, onRemove }) => {
 
   return (
     <div
-      className={`${bgColors[toast.type]} border rounded-2xl px-5 py-4 shadow-lg flex items-center gap-3 min-w-[300px] max-w-md animate-in slide-in-from-right duration-300`}
+      className={`${bgColors[toast.type]} border rounded-2xl px-5 py-4 shadow-lg flex items-center gap-3 w-full lg:w-auto lg:min-w-[300px] max-w-md animate-in slide-in-from-right duration-300`}
     >
       {icons[toast.type]}
       <span className="flex-1 text-sm font-medium text-slate-700">{toast.message}</span>
