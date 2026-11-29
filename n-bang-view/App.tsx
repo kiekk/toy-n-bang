@@ -27,7 +27,8 @@ import {
 } from 'lucide-react';
 import { Participant, SettlementRound, DebtLink, Gathering, Exclusion, GatheringType, GATHERING_TYPES } from './types.ts';
 import { applyRoundingUnit, calculateBalances, getWeight, resolveDebts } from './utils/calculator.ts';
-import { buildShareUrl, encodeShare, shareUrl } from './utils/shareLink.ts';
+import { buildShareUrl, buildShortUrl, encodeShare, shareUrl } from './utils/shareLink.ts';
+import { createSnapshot } from './utils/shareApi.ts';
 import { generateKakaoMessage } from './services/messageService.ts';
 import { useToast } from './contexts/ToastContext.tsx';
 import { useGatherings } from './hooks';
@@ -382,7 +383,10 @@ const App: React.FC = () => {
 
   const shareLink = async () => {
     if (!activeGathering) return;
-    const url = buildShareUrl(window.location.origin, await encodeShare(activeGathering, roundingUnit));
+    // 서버에 저장되면 짧은 주소를, 서버가 응답하지 않으면 내용을 담은 긴 주소를 쓴다
+    const token = await encodeShare(activeGathering, roundingUnit);
+    const code = await createSnapshot(token);
+    const url = code ? buildShortUrl(window.location.origin, code) : buildShareUrl(window.location.origin, token);
     const outcome = await shareUrl(`[${activeGathering.name}] 정산 안내`, url);
     if (outcome === 'copied') showToast('success', '공유 링크를 복사했습니다.');
     if (outcome === 'failed') showToast('error', '링크를 공유하지 못했습니다. 다시 시도해 주세요.');

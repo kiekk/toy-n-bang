@@ -79,6 +79,7 @@ export const resolveDebts = (balances: UserBalance[]): DebtLink[] => {
       from: debtor.name,
       to: creditor.name,
       toParticipantId: creditor.participantId,
+      fromParticipantId: debtor.participantId,
       amount: amount,
     });
 
