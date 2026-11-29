@@ -6,7 +6,8 @@ import { Gathering, GatheringType, GATHERING_TYPES } from '../types.ts';
  *  - c1: deflate-raw 압축한 JSON
  *  - u1: 압축하지 않은 JSON (압축을 지원하지 않는 브라우저용)
  * JSON: { v, n(이름), t(타입), s(시작), e(종료), u(버림 단위),
- *         p: [[이름, 은행?, 계좌?]], r: [[제목, 금액, 결제자 번호, [제외 번호]]] }
+ *         p: [[이름, 은행?, 계좌?]],
+ *         r: [[제목, 금액, 결제자 번호, [제외 번호], [[번호, 부담 비율]]?]] }
  */
 
 const HASH_PREFIX = '#s=';
@@ -49,12 +50,19 @@ export const encodeShare = async (gathering: Gathering, roundingUnit: number): P
     ),
     r: gathering.rounds
       .filter((r) => indexOf.has(r.payerId))
-      .map((r) => [
-        r.title,
-        r.amount,
-        indexOf.get(r.payerId),
-        (r.excluded || []).map((e) => indexOf.get(e.participantId)).filter((i) => i !== undefined),
-      ]),
+      .map((r) => {
+        const entry: unknown[] = [
+          r.title,
+          r.amount,
+          indexOf.get(r.payerId),
+          (r.excluded || []).map((e) => indexOf.get(e.participantId)).filter((i) => i !== undefined),
+        ];
+        const weights = Object.entries(r.weights || {})
+          .filter(([id, w]) => indexOf.has(id) && w !== 1)
+          .map(([id, w]) => [indexOf.get(id), w]);
+        if (weights.length > 0) entry.push(weights);
+        return entry;
+      }),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(payload));
   if (typeof CompressionStream === 'undefined') {
@@ -85,16 +93,21 @@ const toGathering = (payload: any): SharedSettlement | null => {
   const rounds = [];
   for (const [i, entry] of payload.r.entries()) {
     if (!Array.isArray(entry)) return null;
-    const [title, amount, payer, excluded] = entry;
+    const [title, amount, payer, excluded, weights = []] = entry;
     if (typeof title !== 'string' || typeof amount !== 'number' || !Number.isFinite(amount)) return null;
     if (!isIndex(payer, participants.length) || !Array.isArray(excluded)) return null;
     if (!excluded.every((x: unknown) => isIndex(x, participants.length))) return null;
+    if (!Array.isArray(weights)) return null;
+    const isWeight = (w: unknown) => Array.isArray(w) && isIndex(w[0], participants.length)
+      && typeof w[1] === 'number' && Number.isFinite(w[1]) && w[1] > 0;
+    if (!weights.every(isWeight)) return null;
     rounds.push({
       id: `r${i}`,
       title,
       amount,
       payerId: `p${payer}`,
       excluded: excluded.map((x: number) => ({ participantId: `p${x}`, reason: EXCLUSION_REASON })),
+      ...(weights.length > 0 && { weights: Object.fromEntries(weights.map(([x, w]: [number, number]) => [`p${x}`, w])) }),
     });
   }
 

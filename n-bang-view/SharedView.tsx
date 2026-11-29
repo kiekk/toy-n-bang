@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRightLeft, ChevronRight, Copy, CreditCard, Layers, Receipt, Users } from 'lucide-react';
-import { GATHERING_TYPES } from './types.ts';
-import { applyRoundingUnit, calculateBalances, resolveDebts } from './utils/calculator.ts';
+import { GATHERING_TYPES, SettlementRound } from './types.ts';
+import { applyRoundingUnit, calculateBalances, getWeight, resolveDebts } from './utils/calculator.ts';
 import { decodeShare, isUnsupportedShare, SharedSettlement } from './utils/shareLink.ts';
 import { useToast } from './contexts/ToastContext.tsx';
 
@@ -63,6 +63,10 @@ const SharedView: React.FC<SharedViewProps> = ({ token, onStart }) => {
   const { gathering } = shared;
   const typeInfo = GATHERING_TYPES.find((t) => t.type === gathering.type);
   const nameOf = (id: string) => gathering.participants.find((p) => p.id === id)?.name || '?';
+  const halfNamesOf = (r: SettlementRound) => {
+    const excluded = r.excluded.map((e) => e.participantId);
+    return gathering.participants.filter((p) => !excluded.includes(p.id) && getWeight(r, p.id) === 0.5).map((p) => p.name).join(', ');
+  };
 
   const copyAccount = async (text: string) => {
     try {
@@ -140,6 +144,7 @@ const SharedView: React.FC<SharedViewProps> = ({ token, onStart }) => {
               </div>
               <p className="text-[11px] text-slate-400 font-bold mt-1">
                 결제 {nameOf(r.payerId)}
+                {halfNamesOf(r) && ` · 절반 ${halfNamesOf(r)}`}
                 {r.excluded.length > 0 && ` · 제외 ${r.excluded.map((e) => nameOf(e.participantId)).join(', ')}`}
               </p>
             </div>

@@ -53,6 +53,18 @@ describe('SharedView', () => {
     expect(screen.getByRole('button', { name: '나도 정산 만들기' })).toBeInTheDocument()
   })
 
+  it('절반만 부담하는 사람이 있으면 지출 내역에 표시하고 금액에 반영해야 함', async () => {
+    const weighted: Gathering = {
+      ...gathering,
+      rounds: [{ id: 'r1', title: '2차 맥주', amount: 30000, payerId: 'a', excluded: [], weights: { c: 0.5 } }],
+    }
+    renderView(await encodeShare(weighted, 1))
+
+    expect(await screen.findByText(/절반 박민수/)).toBeInTheDocument()
+    expect(screen.getByText('12,000원')).toBeInTheDocument()
+    expect(screen.getByText('6,000원')).toBeInTheDocument()
+  })
+
   describe('브라우저 제약', () => {
     afterEach(() => vi.unstubAllGlobals())
 
