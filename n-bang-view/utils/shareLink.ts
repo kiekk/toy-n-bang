@@ -174,3 +174,13 @@ export const buildShareUrl = (origin: string, token: string): string => `${origi
 
 export const readShareToken = (hash: string): string | null =>
   hash.startsWith(HASH_PREFIX) ? hash.slice(HASH_PREFIX.length) : null;
+
+/** 서버에 저장한 정산의 짧은 주소: /s/<코드> */
+const CODE_PATH_PREFIX = '/s/';
+
+export const buildShortUrl = (origin: string, code: string): string => `${origin}${CODE_PATH_PREFIX}${code}`;
+
+export const readShareCode = (pathname: string): string | null =>
+  pathname.startsWith(CODE_PATH_PREFIX) && pathname.length > CODE_PATH_PREFIX.length
+    ? pathname.slice(CODE_PATH_PREFIX.length).replace(/\/$/, '')
+    : null;

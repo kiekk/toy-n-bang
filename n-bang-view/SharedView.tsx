@@ -1,27 +1,58 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRightLeft, ChevronRight, Copy, CreditCard, Layers, Receipt, Users } from 'lucide-react';
-import { GATHERING_TYPES, SettlementRound } from './types.ts';
+import { ArrowRightLeft, Check, ChevronRight, Copy, CreditCard, Layers, Receipt, Users } from 'lucide-react';
+import { DebtLink, GATHERING_TYPES, SettlementRound } from './types.ts';
 import { applyRoundingUnit, calculateBalances, getWeight, resolveDebts } from './utils/calculator.ts';
 import { decodeShare, isUnsupportedShare, SharedSettlement } from './utils/shareLink.ts';
+import { fetchSnapshot, setPaid } from './utils/shareApi.ts';
 import { useToast } from './contexts/ToastContext.tsx';
 
 interface SharedViewProps {
-  token: string;
+  /** 주소에 담긴 정산 내용 (긴 링크) */
+  token?: string;
+  /** 서버에 저장된 정산의 코드 (짧은 링크). 있으면 송금 표시를 쓸 수 있다 */
+  code?: string;
   onStart: () => void;
 }
 
+type LoadError = 'invalid' | 'unsupported' | 'unavailable';
+
+const ERROR_MESSAGES: Record<LoadError, [string, string]> = {
+  invalid: ['주소가 잘렸거나 형식이 올바르지 않습니다.', '보낸 분에게 링크를 다시 받아 주세요.'],
+  unsupported: ['이 브라우저에서는 링크를 열 수 없습니다.', '브라우저를 업데이트하거나 다른 브라우저에서 열어 주세요.'],
+  unavailable: ['서버에 연결하지 못했습니다.', '잠시 후 다시 열어 주세요.'],
+};
+
 const formatDate = (timestamp: number) => new Date(timestamp).toLocaleDateString('ko-KR');
 
-const SharedView: React.FC<SharedViewProps> = ({ token, onStart }) => {
+const SharedView: React.FC<SharedViewProps> = ({ token, code, onStart }) => {
   const { showToast } = useToast();
   const [shared, setShared] = useState<SharedSettlement | null | undefined>(undefined);
+  const [loadError, setLoadError] = useState<LoadError>('invalid');
+  const [paidKeys, setPaidKeys] = useState<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     setShared(undefined);
-    decodeShare(token).then((result) => { if (!cancelled) setShared(result); });
+    const load = async (): Promise<[SharedSettlement | null, LoadError, string[]]> => {
+      let payload = token ?? '';
+      let paid: string[] = [];
+      if (code) {
+        const snapshot = await fetchSnapshot(code);
+        if (snapshot === 'unavailable') return [null, 'unavailable', []];
+        if (snapshot === 'not_found') return [null, 'invalid', []];
+        payload = snapshot.payload;
+        paid = snapshot.paidKeys;
+      }
+      return [await decodeShare(payload), isUnsupportedShare(payload) ? 'unsupported' : 'invalid', paid];
+    };
+    load().then(([result, error, paid]) => {
+      if (cancelled) return;
+      setLoadError(error);
+      setPaidKeys(paid);
+      setShared(result);
+    });
     return () => { cancelled = true; };
-  }, [token]);
+  }, [token, code]);
 
   const result = useMemo(() => {
     if (!shared) return null;
@@ -49,11 +80,7 @@ const SharedView: React.FC<SharedViewProps> = ({ token, onStart }) => {
       <div className="min-h-screen bg-slate-50 p-6 flex items-center justify-center">
         <div className="bg-white rounded-3xl border border-slate-200 p-8 max-w-md w-full text-center space-y-6 shadow-sm">
           <h1 className="text-2xl font-black text-slate-900">링크를 열 수 없습니다</h1>
-          {isUnsupportedShare(token) ? (
-            <p className="text-slate-500 font-medium leading-relaxed">이 브라우저에서는 링크를 열 수 없습니다.<br />브라우저를 업데이트하거나 다른 브라우저에서 열어 주세요.</p>
-          ) : (
-            <p className="text-slate-500 font-medium leading-relaxed">주소가 잘렸거나 형식이 올바르지 않습니다.<br />보낸 분에게 링크를 다시 받아 주세요.</p>
-          )}
+          <p className="text-slate-500 font-medium leading-relaxed">{ERROR_MESSAGES[loadError][0]}<br />{ERROR_MESSAGES[loadError][1]}</p>
           {startButton}
         </div>
       </div>
@@ -66,6 +93,20 @@ const SharedView: React.FC<SharedViewProps> = ({ token, onStart }) => {
   const halfNamesOf = (r: SettlementRound) => {
     const excluded = r.excluded.map((e) => e.participantId);
     return gathering.participants.filter((p) => !excluded.includes(p.id) && getWeight(r, p.id) === 0.5).map((p) => p.name).join(', ');
+  };
+
+  // 송금 항목 키: "보내는 사람 번호-받는 사람 번호"
+  const indexOf = (id: string) => gathering.participants.findIndex((p) => p.id === id);
+  const paymentKeyOf = (d: DebtLink) => `${indexOf(d.fromParticipantId)}-${indexOf(d.toParticipantId)}`;
+
+  const togglePaid = async (key: string, paid: boolean) => {
+    if (!code) return;
+    const updated = await setPaid(code, key, paid);
+    if (updated) {
+      setPaidKeys(updated);
+    } else {
+      showToast('error', '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    }
   };
 
   const copyAccount = async (text: string) => {
@@ -98,8 +139,10 @@ const SharedView: React.FC<SharedViewProps> = ({ token, onStart }) => {
           <div className="space-y-4">
             {result.debts.map((d, i) => {
               const receiver = gathering.participants.find((p) => p.id === d.toParticipantId);
+              const paymentKey = paymentKeyOf(d);
+              const isPaid = paidKeys.includes(paymentKey);
               return (
-                <div key={i} className="p-4 sm:p-6 bg-indigo-50/40 border-2 border-indigo-50 rounded-2xl">
+                <div key={i} className={`p-4 sm:p-6 border-2 rounded-2xl ${isPaid ? 'bg-green-50/60 border-green-100' : 'bg-indigo-50/40 border-indigo-50'}`}>
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 min-w-0 font-black text-slate-700">
                       <span className="truncate">{d.from}</span>
@@ -112,6 +155,11 @@ const SharedView: React.FC<SharedViewProps> = ({ token, onStart }) => {
                     <button onClick={() => copyAccount(`${receiver.bankName} ${receiver.accountNumber || ''}`.trim())} className="w-full mt-3 flex items-center justify-between px-4 py-3 bg-white rounded-xl text-xs font-black text-slate-600 border border-slate-100 shadow-sm active:scale-95 transition-all">
                       <span className="flex items-center gap-2 min-w-0"><CreditCard size={16} className="text-indigo-400 flex-shrink-0" /><span className="truncate">{receiver.bankName} {receiver.accountNumber}</span></span>
                       <Copy size={14} className="text-slate-300 flex-shrink-0 ml-2" />
+                    </button>
+                  )}
+                  {code && (
+                    <button onClick={() => togglePaid(paymentKey, !isPaid)} className={`w-full mt-3 flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-black active:scale-95 transition-all ${isPaid ? 'bg-green-600 text-white' : 'bg-white text-indigo-600 border border-indigo-200'}`}>
+                      {isPaid ? <><Check size={16} /> 송금 완료 (누르면 취소)</> : '보냈어요'}
                     </button>
                   )}
                 </div>
