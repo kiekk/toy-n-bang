@@ -31,4 +31,8 @@ enum class ErrorType(val status: HttpStatus, val code: String, val message: Stri
     /** 공유 링크 관련 에러 */
     SHARED_LINK_NOT_FOUND(HttpStatus.NOT_FOUND, "SHARED_LINK_NOT_FOUND", "공유 링크를 찾을 수 없습니다."),
     SHARED_LINK_EXPIRED(HttpStatus.valueOf(410), "SHARED_LINK_EXPIRED", "만료된 공유 링크입니다."),
+
+    /** 정산 스냅샷 관련 에러 */
+    SNAPSHOT_NOT_FOUND(HttpStatus.NOT_FOUND, "SNAPSHOT_NOT_FOUND", "공유된 정산을 찾을 수 없습니다."),
+    TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."),
 }
