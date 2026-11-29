@@ -199,3 +199,45 @@ describe('원 단위 정산 (나누어떨어지지 않는 금액)', () => {
     expect(debts.reduce((sum, d) => sum + d.amount, 0)).toBe(toReceive)
   })
 })
+
+describe('차등 정산 (부담 비율)', () => {
+  const participants: Participant[] = [
+    { id: '1', name: '철수' },
+    { id: '2', name: '영희' },
+    { id: '3', name: '민수' },
+  ]
+  const owedOf = (rounds: SettlementRound[]) =>
+    calculateBalances(participants, rounds).map(b => b.totalOwed)
+
+  it('절반만 부담하는 사람은 다른 사람의 절반을 내야 함', () => {
+    const rounds: SettlementRound[] = [
+      { id: 'r1', title: '술', amount: 30000, payerId: '1', excluded: [], weights: { '3': 0.5 } },
+    ]
+
+    expect(owedOf(rounds)).toEqual([12000, 12000, 6000])
+  })
+
+  it('나누어떨어지지 않아도 부담 합이 지출 금액과 같고 남는 금액은 결제자가 부담해야 함', () => {
+    const rounds: SettlementRound[] = [
+      { id: 'r1', title: '술', amount: 10000, payerId: '1', excluded: [], weights: { '2': 0.5, '3': 0.5 } },
+    ]
+
+    // 1 : 0.5 : 0.5 → 5000, 2500, 2500
+    expect(owedOf(rounds)).toEqual([5000, 2500, 2500])
+
+    const odd: SettlementRound[] = [
+      { id: 'r1', title: '술', amount: 10001, payerId: '2', excluded: [], weights: { '3': 0.5 } },
+    ]
+    const owed = owedOf(odd)
+    expect(owed.reduce((a, b) => a + b, 0)).toBe(10001)
+    expect(owed).toEqual([4000, 4001, 2000])
+  })
+
+  it('제외된 사람의 비율은 무시하고, 비율이 없으면 기존과 같이 똑같이 나눠야 함', () => {
+    const rounds: SettlementRound[] = [
+      { id: 'r1', title: '술', amount: 30000, payerId: '1', excluded: [{ participantId: '3', reason: '미참여' }], weights: { '3': 0.5 } },
+    ]
+
+    expect(owedOf(rounds)).toEqual([15000, 15000, 0])
+  })
+})

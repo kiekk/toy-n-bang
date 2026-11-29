@@ -1,4 +1,5 @@
 import { SettlementRound, Participant, DebtLink } from "../types.ts";
+import { getWeight } from "../utils/calculator.ts";
 
 export const generateKakaoMessage = (
   gatheringName: string,
@@ -33,6 +34,10 @@ export const generateKakaoMessage = (
     message += `  • 금액: ${r.amount.toLocaleString()}원\n`;
     message += `  • 결제자: ${payer?.name || '?'}\n`;
     message += `  • 참여자: ${roundParticipants.map(p => p.name).join(', ')}\n`;
+    const halfNames = roundParticipants.filter(p => getWeight(r, p.id) === 0.5).map(p => p.name).join(', ');
+    if (halfNames) {
+      message += `  • 절반만 부담: ${halfNames}\n`;
+    }
     if (excludedNames) {
       message += `  • 제외: ${excludedNames}\n`;
     }
