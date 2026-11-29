@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { encodeShare, decodeShare, buildShareUrl, readShareToken, shareUrl } from '../utils/shareLink'
+import { encodeShare, decodeShare, buildShareUrl, buildShortUrl, readShareCode, readShareToken, shareUrl } from '../utils/shareLink'
 import type { Gathering } from '../types'
 
 const makeGathering = (participantCount: number, roundCount: number): Gathering => {
@@ -101,6 +101,22 @@ describe('공유 링크의 부담 비율', () => {
     const decoded = await decodeShare(await encodeShare(makeGathering(3, 1), 1))
 
     expect(decoded!.gathering.rounds[0].weights).toBeUndefined()
+  })
+})
+
+describe('짧은 주소', () => {
+  it('코드로 만든 주소에서 코드를 다시 읽을 수 있어야 함', () => {
+    const url = new URL(buildShortUrl('https://www.n-bang.kr', 'abc123XYZ0'))
+
+    expect(url.pathname).toBe('/s/abc123XYZ0')
+    expect(readShareCode(url.pathname)).toBe('abc123XYZ0')
+    expect(readShareCode('/s/abc123XYZ0/')).toBe('abc123XYZ0')
+  })
+
+  it('짧은 주소가 아닌 경로에서는 null이어야 함', () => {
+    expect(readShareCode('/')).toBeNull()
+    expect(readShareCode('/s/')).toBeNull()
+    expect(readShareCode('/other')).toBeNull()
   })
 })
 

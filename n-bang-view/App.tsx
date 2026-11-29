@@ -27,7 +27,8 @@ import {
 } from 'lucide-react';
 import { Participant, SettlementRound, DebtLink, Gathering, Exclusion, GatheringType, GATHERING_TYPES } from './types.ts';
 import { applyRoundingUnit, calculateBalances, getWeight, resolveDebts } from './utils/calculator.ts';
-import { buildShareUrl, encodeShare, shareUrl } from './utils/shareLink.ts';
+import { buildShareUrl, buildShortUrl, encodeShare, shareUrl } from './utils/shareLink.ts';
+import { createSnapshot } from './utils/shareApi.ts';
 import { generateKakaoMessage } from './services/messageService.ts';
 import { useToast } from './contexts/ToastContext.tsx';
 import { useGatherings } from './hooks';
@@ -88,6 +89,8 @@ const App: React.FC = () => {
   const [newParticipantName, setNewParticipantName] = useState('');
   const [kakaoMessage, setKakaoMessage] = useState('');
   const [showCopyFeedback, setShowCopyFeedback] = useState(false);
+  const [shareLinkUrl, setShareLinkUrl] = useState('');
+  const [isCreatingLink, setIsCreatingLink] = useState(false);
 
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [importText, setImportText] = useState('');
@@ -380,12 +383,29 @@ const App: React.FC = () => {
     setShowCopyFeedback(true); setTimeout(() => setShowCopyFeedback(false), 2000);
   };
 
-  const shareLink = async () => {
-    if (!activeGathering) return;
-    const url = buildShareUrl(window.location.origin, await encodeShare(activeGathering, roundingUnit));
-    const outcome = await shareUrl(`[${activeGathering.name}] 정산 안내`, url);
+  // 정산 내용이 바뀌면 만들어 둔 링크는 더 이상 맞지 않으므로 지운다
+  useEffect(() => { setShareLinkUrl(''); }, [activeGathering, roundingUnit]);
+
+  // 링크 만들기와 공유를 두 번의 누름으로 나눈다.
+  // 브라우저는 누른 직후에만 공유 창과 복사를 허용하므로, 서버 응답을 기다린 뒤 바로 띄우면 막힐 수 있다.
+  const createShareLink = async () => {
+    if (!activeGathering || isCreatingLink) return;
+    setIsCreatingLink(true);
+    try {
+      // 서버에 저장되면 짧은 주소를, 서버가 응답하지 않으면 내용을 담은 긴 주소를 쓴다
+      const token = await encodeShare(activeGathering, roundingUnit);
+      const code = await createSnapshot(token);
+      setShareLinkUrl(code ? buildShortUrl(window.location.origin, code) : buildShareUrl(window.location.origin, token));
+    } finally {
+      setIsCreatingLink(false);
+    }
+  };
+
+  const sendShareLink = async () => {
+    if (!activeGathering || !shareLinkUrl) return;
+    const outcome = await shareUrl(`[${activeGathering.name}] 정산 안내`, shareLinkUrl);
     if (outcome === 'copied') showToast('success', '공유 링크를 복사했습니다.');
-    if (outcome === 'failed') showToast('error', '링크를 공유하지 못했습니다. 다시 시도해 주세요.');
+    if (outcome === 'failed') showToast('error', '링크를 공유하지 못했습니다. 주소를 길게 눌러 복사해 주세요.');
   };
 
   // Home View
@@ -909,11 +929,25 @@ const App: React.FC = () => {
                    <Copy size={24} />
                    카카오톡 메시지
                  </button>
-                 <button onClick={shareLink} className="flex-1 bg-white text-slate-800 border border-slate-200 rounded-2xl sm:rounded-[40px] py-6 sm:py-10 font-black text-lg sm:text-3xl flex items-center justify-center gap-3 sm:gap-5 hover:bg-slate-50 shadow-sm transition-all active:scale-[0.98]">
+                 <button onClick={createShareLink} disabled={isCreatingLink} className="flex-1 bg-white text-slate-800 border border-slate-200 rounded-2xl sm:rounded-[40px] py-6 sm:py-10 font-black text-lg sm:text-3xl flex items-center justify-center gap-3 sm:gap-5 hover:bg-slate-50 shadow-sm transition-all active:scale-[0.98] disabled:opacity-60">
                    <Share2 size={24} />
-                   링크 공유
+                   {isCreatingLink ? '링크 만드는 중...' : '링크 공유'}
                  </button>
                </div>
+
+               {shareLinkUrl && (
+                 <div className="bg-white border border-slate-200 p-6 sm:p-10 rounded-3xl sm:rounded-[48px] shadow-sm space-y-4">
+                   <p className="text-xs font-black text-slate-400">공유 링크가 준비됐습니다</p>
+                   <p className="break-all select-all text-sm font-bold text-slate-700 bg-slate-50 p-4 rounded-2xl">{shareLinkUrl}</p>
+                   {shareLinkUrl.includes('/s/') && <p className="text-xs font-medium text-slate-400">받은 사람이 "보냈어요"를 표시할 수 있고, 링크는 90일 동안 열립니다.</p>}
+                   <div className="flex flex-col sm:flex-row gap-3">
+                     <button onClick={sendShareLink} className={`flex-1 ${activeGathering.color || 'bg-indigo-600'} text-white px-8 py-4 rounded-2xl font-black flex items-center justify-center gap-3 hover:brightness-110 transition-all active:scale-95`}>
+                       <Share2 size={20} /> 링크 보내기
+                     </button>
+                     <button onClick={() => setShareLinkUrl('')} className="bg-slate-100 text-slate-600 px-8 py-4 rounded-2xl font-black hover:bg-slate-200 transition-all">닫기</button>
+                   </div>
+                 </div>
+               )}
 
                {kakaoMessage && (
                  <div className={`${activeGathering.color || 'bg-indigo-600'} p-6 sm:p-14 rounded-3xl sm:rounded-[72px] text-white shadow-2xl shadow-indigo-100 animate-in slide-in-from-bottom-10 duration-700`}>
