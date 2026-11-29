@@ -3,7 +3,9 @@ package com.nbang.nbangapi.domain.snapshot
 import com.nbang.nbangapi.support.error.CoreException
 import com.nbang.nbangapi.support.error.ErrorType
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import java.security.SecureRandom
+import java.time.LocalDateTime
 
 @Service
 class SettlementSnapshotService(
@@ -25,12 +27,19 @@ class SettlementSnapshotService(
         return repository.save(snapshot)
     }
 
+    /** 보관 기간이 지난 스냅샷을 지우고 지운 개수를 돌려준다 */
+    @Transactional
+    fun deleteExpired(now: LocalDateTime = LocalDateTime.now()): Int {
+        return repository.deleteCreatedBefore(now.minusDays(RETENTION_DAYS))
+    }
+
     private fun generateCode(): String =
         (1..SettlementSnapshot.CODE_LENGTH)
             .map { CODE_CHARS[random.nextInt(CODE_CHARS.length)] }
             .joinToString("")
 
     companion object {
+        const val RETENTION_DAYS = 90L
         private const val CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
     }
 }

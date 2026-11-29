@@ -53,7 +53,7 @@ class SettlementSnapshotControllerTest : E2ETest() {
     @Test
     @DisplayName("너무 긴 정산 내용은 400을 반환한다")
     fun createWithTooLongPayload() {
-        postWithoutAuth("/api/shared/snapshots", SnapshotCreateRequest("c1." + "a".repeat(20_001)))
+        postWithoutAuth("/api/shared/snapshots", SnapshotCreateRequest("c1." + "a".repeat(8_001)))
             .andExpect(status().isBadRequest)
     }
 
