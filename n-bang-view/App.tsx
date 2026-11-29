@@ -26,7 +26,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { Participant, SettlementRound, DebtLink, Gathering, Exclusion, GatheringType, GATHERING_TYPES } from './types.ts';
-import { applyRoundingUnit, calculateBalances, resolveDebts } from './utils/calculator.ts';
+import { applyRoundingUnit, calculateBalances, getWeight, resolveDebts } from './utils/calculator.ts';
 import { buildShareUrl, encodeShare, shareUrl } from './utils/shareLink.ts';
 import { generateKakaoMessage } from './services/messageService.ts';
 import { useToast } from './contexts/ToastContext.tsx';
@@ -774,32 +774,38 @@ const App: React.FC = () => {
                       <div className="flex flex-wrap items-center gap-3 pt-6 border-t border-slate-100">
                         <div className="flex items-center gap-2">
                           <UserMinus size={16} className="text-orange-500" />
-                          <span className="text-[10px] font-black text-orange-400 uppercase tracking-widest">제외</span>
+                          <span className="text-[10px] font-black text-orange-400 uppercase tracking-widest">절반·제외</span>
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {activeGathering.participants
                             .map(p => {
                               const excludedList = round.excluded || [];
                               const isExcluded = excludedList.some(e => e.participantId === p.id);
+                              const isHalf = !isExcluded && getWeight(round, p.id) === 0.5;
                               return (
                                 <button
                                   key={p.id}
                                   type="button"
                                   onClick={() => {
+                                    // 누를 때마다 전액 → 절반 → 제외 → 전액
                                     const currentExcluded = round.excluded || [];
-                                    const newExcluded = isExcluded
-                                      ? currentExcluded.filter(e => e.participantId !== p.id)
-                                      : [...currentExcluded, { participantId: p.id, reason: '미참여' }];
-                                    handleUpdateRound(round.id, { excluded: newExcluded });
+                                    const { [p.id]: _removed, ...otherWeights } = round.weights || {};
+                                    const newExcluded = isHalf
+                                      ? [...currentExcluded, { participantId: p.id, reason: '미참여' }]
+                                      : currentExcluded.filter(e => e.participantId !== p.id);
+                                    const newWeights = !isExcluded && !isHalf ? { ...otherWeights, [p.id]: 0.5 } : otherWeights;
+                                    handleUpdateRound(round.id, { excluded: newExcluded, weights: newWeights });
                                     saveRoundToServer(round.id, { excluded: newExcluded });
                                   }}
                                   className={`px-3 py-1.5 rounded-full text-xs font-black transition-all ${
                                     isExcluded
                                       ? 'bg-orange-500 text-white shadow-md'
-                                      : 'bg-white text-slate-400 border border-slate-200 hover:border-orange-300 hover:text-orange-500'
+                                      : isHalf
+                                        ? 'bg-amber-100 text-amber-700 border border-amber-300'
+                                        : 'bg-white text-slate-400 border border-slate-200 hover:border-orange-300 hover:text-orange-500'
                                   }`}
                                 >
-                                  {p.name}
+                                  {p.name}{isHalf && ' ½'}
                                 </button>
                               );
                             })}

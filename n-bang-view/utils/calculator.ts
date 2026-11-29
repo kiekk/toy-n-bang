@@ -1,6 +1,10 @@
 
 import { SettlementRound, Participant, UserBalance, DebtLink } from '../types.ts';
 
+/** 지출에서 참여자의 부담 비율. 지정하지 않았으면 1 */
+export const getWeight = (round: SettlementRound, participantId: string): number =>
+  round.weights?.[participantId] ?? 1;
+
 export const calculateBalances = (
   participants: Participant[],
   rounds: SettlementRound[]
@@ -20,11 +24,15 @@ export const calculateBalances = (
     const inclusionList = participants.filter((p) => !excludedIds.includes(p.id));
 
     if (inclusionList.length > 0) {
-      // 원 단위로 나누고, 남는 금액은 결제자가 부담 (결제자가 제외됐으면 앞 순서부터 1원씩)
-      const perPerson = Math.floor(round.amount / inclusionList.length);
-      const remainder = round.amount - perPerson * inclusionList.length;
-      inclusionList.forEach((p) => {
-        balances[p.id].owed += perPerson;
+      // 비율대로 원 단위로 나누고, 남는 금액은 결제자가 부담 (결제자가 제외됐으면 앞 순서부터 1원씩)
+      // 비율은 소수 오차를 피하려고 100배 정수로 계산
+      const units = inclusionList.map((p) => Math.round(getWeight(round, p.id) * 100));
+      const totalUnits = units.reduce((sum, u) => sum + u, 0);
+      let remainder = round.amount;
+      inclusionList.forEach((p, k) => {
+        const share = Math.floor((round.amount * units[k]) / totalUnits);
+        balances[p.id].owed += share;
+        remainder -= share;
       });
       if (inclusionList.some((p) => p.id === round.payerId)) {
         balances[round.payerId].owed += remainder;

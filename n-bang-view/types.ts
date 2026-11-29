@@ -34,6 +34,8 @@ export interface SettlementRound {
   amount: number;
   payerId: string;
   excluded: Exclusion[];
+  /** 부담 비율 (참여자 id → 비율). 없으면 1. 제외는 excluded로 관리 */
+  weights?: Record<string, number>;
 }
 
 // ============================================

@@ -86,6 +86,24 @@ describe('공유 링크', () => {
   })
 })
 
+describe('공유 링크의 부담 비율', () => {
+  it('절반 부담 설정이 링크를 거쳐도 유지되어야 함', async () => {
+    const gathering = makeGathering(3, 1)
+    gathering.rounds[0].excluded = []
+    gathering.rounds[0].weights = { 'id-2': 0.5 }
+
+    const decoded = await decodeShare(await encodeShare(gathering, 1))
+
+    expect(decoded!.gathering.rounds[0].weights).toEqual({ p2: 0.5 })
+  })
+
+  it('비율이 없는 지출은 weights 없이 복원되어야 함', async () => {
+    const decoded = await decodeShare(await encodeShare(makeGathering(3, 1), 1))
+
+    expect(decoded!.gathering.rounds[0].weights).toBeUndefined()
+  })
+})
+
 describe('링크 공유 동작', () => {
   const url = 'https://www.n-bang.kr/#s=c1.abc'
   const stubNavigator = (share: unknown, writeText: unknown) =>

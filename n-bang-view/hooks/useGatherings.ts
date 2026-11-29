@@ -161,7 +161,8 @@ export const useGatherings = (): UseGatheringsReturn => {
     setGatherings(prev => {
       const updated = prev.map(g => {
         if (g.id !== gatheringId) return g;
-        return { ...g, rounds: g.rounds.map(r => r.id === roundId ? updatedRound : r) };
+        // 부담 비율 등 다른 필드는 유지
+        return { ...g, rounds: g.rounds.map(r => r.id === roundId ? { ...r, ...updatedRound } : r) };
       });
       const target = updated.find(g => g.id === gatheringId);
       if (target) storageService.updateGathering(gatheringId, { rounds: target.rounds });
