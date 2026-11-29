@@ -2,7 +2,8 @@ import { Gathering, GatheringType, GATHERING_TYPES } from '../types.ts';
 
 /**
  * 공유 링크 형식 (v1)
- * 주소의 # 뒤에 `s=<접두사>.<base64url>` 로 담는다. 서버로 전송되지 않는다.
+ * 주소의 # 뒤에 `s=<접두사>.<base64url>` 로 담는다. # 뒤는 주소를 열 때 서버로 전송되지 않는다.
+ * 짧은 주소(/s/<코드>)를 쓸 때는 같은 문자열을 서버에 저장한다 (shareApi.ts).
  *  - c1: deflate-raw 압축한 JSON
  *  - u1: 압축하지 않은 JSON (압축을 지원하지 않는 브라우저용)
  * JSON: { v, n(이름), t(타입), s(시작), e(종료), u(버림 단위),
