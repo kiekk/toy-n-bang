@@ -794,7 +794,7 @@ const App: React.FC = () => {
                       <div className="flex flex-wrap items-center gap-3 pt-6 border-t border-slate-100">
                         <div className="flex items-center gap-2">
                           <UserMinus size={16} className="text-orange-500" />
-                          <span className="text-[10px] font-black text-orange-400 uppercase tracking-widest">절반·제외</span>
+                          <span className="text-[10px] font-black text-orange-400 uppercase tracking-widest">덜 낸 사람</span>
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {activeGathering.participants
@@ -825,11 +825,12 @@ const App: React.FC = () => {
                                         : 'bg-white text-slate-400 border border-slate-200 hover:border-orange-300 hover:text-orange-500'
                                   }`}
                                 >
-                                  {p.name}{isHalf && ' ½'}
+                                  {p.name}{isHalf && ' 절반'}{isExcluded && ' 제외'}
                                 </button>
                               );
                             })}
                         </div>
+                        <p className="w-full text-[11px] font-medium text-slate-400">이름을 누를 때마다 전액 → 절반 → 제외 순으로 바뀝니다.</p>
                       </div>
                     )}
                     {/* 제외된 인원 표시 */}
