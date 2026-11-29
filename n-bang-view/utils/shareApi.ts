@@ -17,7 +17,8 @@ const request = async (path: string, init?: RequestInit): Promise<Response> => {
   try {
     return await fetch(`${API_URL}/api/shared/snapshots${path}`, {
       ...init,
-      headers: { 'Content-Type': 'application/json' },
+      // 본문이 있을 때만 붙인다 (조회 요청에 붙이면 브라우저가 사전 확인 요청을 한 번 더 보낸다)
+      headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
       signal: controller.signal,
     });
   } finally {
