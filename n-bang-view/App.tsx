@@ -23,9 +23,11 @@ import {
   Zap,
   AlertCircle,
   Loader2,
+  Share2,
 } from 'lucide-react';
 import { Participant, SettlementRound, DebtLink, Gathering, Exclusion, GatheringType, GATHERING_TYPES } from './types.ts';
-import { calculateBalances, resolveDebts } from './utils/calculator.ts';
+import { applyRoundingUnit, calculateBalances, resolveDebts } from './utils/calculator.ts';
+import { buildShareUrl, encodeShare, shareUrl } from './utils/shareLink.ts';
 import { generateKakaoMessage } from './services/messageService.ts';
 import { useToast } from './contexts/ToastContext.tsx';
 import { useGatherings } from './hooks';
@@ -367,12 +369,7 @@ const App: React.FC = () => {
     const total = activeGathering.rounds.reduce((sum, r) => sum + r.amount, 0);
 
     // 버림 단위 적용
-    const roundedDebts = roundingUnit > 1
-      ? d.map(debt => ({
-          ...debt,
-          amount: Math.floor(debt.amount / roundingUnit) * roundingUnit
-        })).filter(debt => debt.amount > 0)
-      : d;
+    const roundedDebts = applyRoundingUnit(d, roundingUnit);
 
     return { balances: b, debts: roundedDebts, totalSpent: total };
   }, [activeGathering, roundingUnit]);
@@ -381,6 +378,14 @@ const App: React.FC = () => {
     const text = textToCopy || kakaoMessage || calculationResult.debts.map(d => `${d.from} -> ${d.to}: ${Math.round(d.amount).toLocaleString()}원`).join('\n');
     navigator.clipboard.writeText(text);
     setShowCopyFeedback(true); setTimeout(() => setShowCopyFeedback(false), 2000);
+  };
+
+  const shareLink = async () => {
+    if (!activeGathering) return;
+    const url = buildShareUrl(window.location.origin, await encodeShare(activeGathering, roundingUnit));
+    const outcome = await shareUrl(`[${activeGathering.name}] 정산 안내`, url);
+    if (outcome === 'copied') showToast('success', '공유 링크를 복사했습니다.');
+    if (outcome === 'failed') showToast('error', '링크를 공유하지 못했습니다. 다시 시도해 주세요.');
   };
 
   // Home View
@@ -754,7 +759,7 @@ const App: React.FC = () => {
                           <input
                             type="number"
                             value={round.amount === 0 ? '' : round.amount}
-                            onChange={(e) => handleUpdateRound(round.id, { amount: Number(e.target.value) })}
+                            onChange={(e) => handleUpdateRound(round.id, { amount: Math.trunc(Number(e.target.value)) })}
                             onBlur={() => saveRoundToServer(round.id)}
                             className={`w-full sm:w-28 font-black text-right ${activeGathering.color?.replace('bg-', 'text-') || 'text-indigo-600'} bg-transparent border-none p-0 focus:ring-0 text-lg sm:text-xl`}
                             placeholder="0"
@@ -897,6 +902,10 @@ const App: React.FC = () => {
                  }} className={`flex-1 ${activeGathering.color || 'bg-indigo-600'} text-white rounded-2xl sm:rounded-[40px] py-6 sm:py-10 font-black text-lg sm:text-3xl flex items-center justify-center gap-3 sm:gap-5 hover:brightness-110 shadow-2xl transition-all active:scale-[0.98]`}>
                    <Copy size={24} />
                    카카오톡 메시지
+                 </button>
+                 <button onClick={shareLink} className="flex-1 bg-white text-slate-800 border border-slate-200 rounded-2xl sm:rounded-[40px] py-6 sm:py-10 font-black text-lg sm:text-3xl flex items-center justify-center gap-3 sm:gap-5 hover:bg-slate-50 shadow-sm transition-all active:scale-[0.98]">
+                   <Share2 size={24} />
+                   링크 공유
                  </button>
                </div>
 

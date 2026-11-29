@@ -20,10 +20,19 @@ export const calculateBalances = (
     const inclusionList = participants.filter((p) => !excludedIds.includes(p.id));
 
     if (inclusionList.length > 0) {
-      const perPerson = round.amount / inclusionList.length;
+      // 원 단위로 나누고, 남는 금액은 결제자가 부담 (결제자가 제외됐으면 앞 순서부터 1원씩)
+      const perPerson = Math.floor(round.amount / inclusionList.length);
+      const remainder = round.amount - perPerson * inclusionList.length;
       inclusionList.forEach((p) => {
         balances[p.id].owed += perPerson;
       });
+      if (inclusionList.some((p) => p.id === round.payerId)) {
+        balances[round.payerId].owed += remainder;
+      } else {
+        for (let k = 0; k < remainder; k++) {
+          balances[inclusionList[k].id].owed += 1;
+        }
+      }
     }
   });
 
@@ -74,3 +83,10 @@ export const resolveDebts = (balances: UserBalance[]): DebtLink[] => {
 
   return debts;
 };
+
+export const applyRoundingUnit = (debts: DebtLink[], roundingUnit: number): DebtLink[] =>
+  roundingUnit > 1
+    ? debts
+        .map((debt) => ({ ...debt, amount: Math.floor(debt.amount / roundingUnit) * roundingUnit }))
+        .filter((debt) => debt.amount > 0)
+    : debts;
