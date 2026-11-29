@@ -1,0 +1,59 @@
+# 운영 서버(서버 1대)용 구성: Caddy(HTTPS) → Spring Boot → PostgreSQL
+# 같은 폴더의 .env 에 POSTGRES_PASSWORD, JWT_SECRET 을 둔다 (.env.example 참고)
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nbang
+      POSTGRES_USER: nbang
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nbang -d nbang"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    image: eclipse-temurin:21-jre-alpine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    working_dir: /app
+    command: ["java", "-Xmx768m", "-jar", "app.jar"]
+    volumes:
+      - ./app.jar:/app/app.jar:ro
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/nbang
+      SPRING_DATASOURCE_USERNAME: nbang
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_JPA_SHOW_SQL: "false"
+      SPRING_JPA_PROPERTIES_HIBERNATE_SHOW_SQL: "false"
+      JWT_SECRET: ${JWT_SECRET}
+      # 로그인 기능은 현재 쓰지 않는다. 암호화된 설정을 풀지 않도록 자리만 채운다.
+      JASYPT_PASSWORD: unused
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID: unused
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET: unused
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KAKAO_CLIENT_ID: unused
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KAKAO_CLIENT_SECRET: unused
+      APP_OAUTH2_AUTHORIZED_REDIRECT_URI: https://www.n-bang.kr/oauth2/redirect
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+
+volumes:
+  postgres_data:
+  caddy_data:
