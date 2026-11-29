@@ -105,6 +105,8 @@ export interface DebtLink {
   amount: number;
   /** 받는 사람 ID (계좌 정보 조회용) */
   toParticipantId: string;
+  /** 보내는 사람 ID */
+  fromParticipantId: string;
 }
 
 // ============================================
