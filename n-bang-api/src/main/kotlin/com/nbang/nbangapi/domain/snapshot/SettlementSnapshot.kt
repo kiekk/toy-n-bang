@@ -54,7 +54,7 @@ class SettlementSnapshot(
 
     companion object {
         const val CODE_LENGTH = 10
-        const val MAX_PAYLOAD_LENGTH = 20_000
+        const val MAX_PAYLOAD_LENGTH = 8_000
         const val MAX_PAYMENTS = 200
         private val PAYLOAD_PATTERN = Regex("^(c1|u1)\\.[A-Za-z0-9_-]{1,$MAX_PAYLOAD_LENGTH}$")
         private val PAYMENT_KEY_PATTERN = Regex("^\\d{1,3}-\\d{1,3}$")

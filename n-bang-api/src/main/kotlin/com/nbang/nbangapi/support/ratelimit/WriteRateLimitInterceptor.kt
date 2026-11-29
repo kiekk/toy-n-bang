@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /** 로그인 없는 쓰기 요청을 IP별로 1분 단위로 제한한다. 서버가 1대라 메모리에서 센다. */
 @Component
 class WriteRateLimitInterceptor(
-    @Value("\${app.rate-limit.writes-per-minute:60}") private val limit: Int
+    @Value("\${app.rate-limit.writes-per-minute:20}") private val limit: Int
 ) : HandlerInterceptor {
     private val counts = ConcurrentHashMap<String, AtomicInteger>()
 
